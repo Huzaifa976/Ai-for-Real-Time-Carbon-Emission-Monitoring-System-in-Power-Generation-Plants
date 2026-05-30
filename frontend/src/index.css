@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-dashboard-bg: #f3f4f6;
+  --color-sidebar-bg: #1e293b;
+  --color-sidebar-hover: #334155;
+  --color-sidebar-active: #0f172a;
+}
+
+body {
+  background-color: var(--color-dashboard-bg);
+  color: #111827;
+  font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+}

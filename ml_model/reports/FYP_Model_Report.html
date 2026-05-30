@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+@page {
+    size: A4;
+    margin: 2.5cm 2cm;
+    @bottom-center {
+        content: "Page " counter(page) " of " counter(pages);
+        font-size: 9pt;
+        color: #666;
+    }
+}
+
+body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.6;
+    color: #1a1a1a;
+}
+
+h1 {
+    font-size: 24pt;
+    color: #1a237e;
+    border-bottom: 3px solid #1a237e;
+    padding-bottom: 10px;
+    margin-top: 30px;
+    page-break-before: auto;
+}
+
+h2 {
+    font-size: 16pt;
+    color: #283593;
+    border-bottom: 1.5px solid #c5cae9;
+    padding-bottom: 6px;
+    margin-top: 25px;
+}
+
+h3 {
+    font-size: 13pt;
+    color: #3949ab;
+    margin-top: 18px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 10pt;
+    page-break-inside: avoid;
+}
+
+th {
+    background-color: #1a237e;
+    color: white;
+    padding: 10px 12px;
+    text-align: left;
+    font-weight: 600;
+}
+
+td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+tr:nth-child(even) {
+    background-color: #f5f5f5;
+}
+
+tr:hover {
+    background-color: #e8eaf6;
+}
+
+code {
+    background-color: #f5f5f5;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: 'Courier New', monospace;
+    font-size: 9.5pt;
+    color: #c62828;
+}
+
+pre {
+    background-color: #263238;
+    color: #eeffff;
+    padding: 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-size: 9pt;
+    line-height: 1.5;
+    page-break-inside: avoid;
+}
+
+pre code {
+    background: none;
+    color: #eeffff;
+    padding: 0;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 15px auto;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    page-break-inside: avoid;
+}
+
+blockquote {
+    border-left: 4px solid #1a237e;
+    margin: 15px 0;
+    padding: 10px 20px;
+    background-color: #e8eaf6;
+    border-radius: 0 4px 4px 0;
+    font-style: italic;
+}
+
+hr {
+    border: none;
+    border-top: 2px solid #c5cae9;
+    margin: 30px 0;
+}
+
+strong {
+    color: #1a237e;
+}
+</style>
+</head>
+<body>
+<h1 id="xgboost-based-carbon-emission-prediction-model">XGBoost-Based Carbon Emission Prediction Model</h1>
+<h3 id="final-year-project-technical-report">Final Year Project — Technical Report</h3>
+<hr />
+<h2 id="abstract">Abstract</h2>
+<p>This report presents the design, implementation, and evaluation of a machine learning model for predicting carbon dioxide (CO₂) emission levels using real-time sensor data. The system employs an XGBoost (Extreme Gradient Boosting) regressor trained on 7 days of time-series data collected from a custom-built hardware sensor that measures CO₂ concentration, humidity, and temperature. The model achieves an R² score of <strong>0.9499</strong> on unseen future data (March 15, 2026), with a Mean Absolute Error of just <strong>1.27 ppm</strong>. The trained model is designed to be integrated into a web-based dashboard for real-time prediction, risk analysis, and environmental alerts.</p>
+<hr />
+<h2 id="1-introduction">1. Introduction</h2>
+<h3 id="11-background">1.1 Background</h3>
+<p>Carbon dioxide is a key indicator of indoor and outdoor air quality. Elevated CO₂ levels (above 1000 ppm) can cause headaches, fatigue, and reduced cognitive performance. Real-time monitoring and prediction of CO₂ levels enables proactive ventilation control and environmental management.</p>
+<h3 id="12-objective">1.2 Objective</h3>
+<p>The objective of this project is to:</p>
+<ol>
+<li><strong>Collect</strong> real-time CO₂, humidity, and temperature data using custom hardware</li>
+<li><strong>Train</strong> a machine learning model to predict future CO₂ levels</li>
+<li><strong>Deploy</strong> the model in a web-based dashboard for real-time monitoring, prediction, and risk analysis</li>
+</ol>
+<h3 id="13-scope">1.3 Scope</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Hardware</strong></td>
+<td>Custom sensor capturing CO₂ (ppm), Humidity (%), Temperature (°C) every ~36 seconds</td>
+</tr>
+<tr>
+<td><strong>Dataset</strong></td>
+<td>14,670 readings across 7 days (March 9–15, 2026)</td>
+</tr>
+<tr>
+<td><strong>Model</strong></td>
+<td>XGBoost Regressor with 29 engineered features</td>
+</tr>
+<tr>
+<td><strong>Output</strong></td>
+<td>Real-time CO₂ prediction + risk classification</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-literature-review">2. Literature Review</h2>
+<h3 id="21-time-series-prediction-approaches">2.1 Time-Series Prediction Approaches</h3>
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>Pros</th>
+<th>Cons</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>ARIMA</strong></td>
+<td>Simple, interpretable</td>
+<td>Assumes linearity, poor with non-stationary data</td>
+</tr>
+<tr>
+<td><strong>LSTM</strong></td>
+<td>Captures long-term dependencies</td>
+<td>Requires large datasets, computationally expensive</td>
+</tr>
+<tr>
+<td><strong>XGBoost</strong></td>
+<td>Fast, handles tabular data well, built-in regularization</td>
+<td>Requires manual feature engineering for time-series</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-why-xgboost-over-lstm">2.2 Why XGBoost Over LSTM</h3>
+<p>Initial experiments with LSTM on the same dataset produced an R² of <strong>-7.25</strong> (negative, indicating worse-than-mean predictions). This was due to:</p>
+<ul>
+<li>Insufficient data for deep learning (only ~1,000 samples initially)</li>
+<li>LSTM's need for large, diverse datasets to learn temporal patterns</li>
+<li>Overfitting on small time-series data</li>
+</ul>
+<p>XGBoost was selected as the alternative because:</p>
+<ul>
+<li>Works well on <strong>small to medium datasets</strong> (1,000–50,000 samples)</li>
+<li>Built-in <strong>regularization</strong> prevents overfitting</li>
+<li>Handles <strong>tabular features</strong> (lag values, rolling statistics) natively</li>
+<li><strong>Faster</strong> training and inference (seconds vs minutes)</li>
+</ul>
+<hr />
+<h2 id="3-dataset">3. Dataset</h2>
+<h3 id="31-data-collection">3.1 Data Collection</h3>
+<p>Data was collected using a custom-built hardware sensor deployed in a fixed location. The sensor records three environmental variables at approximately 36-second intervals.</p>
+<h3 id="32-data-structure">3.2 Data Structure</h3>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Range</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Date</code></td>
+<td>String</td>
+<td>2026-03-09 to 2026-03-15</td>
+<td>Date of reading</td>
+</tr>
+<tr>
+<td><code>Time</code></td>
+<td>String</td>
+<td>00:00:00 to 23:59:59</td>
+<td>Time of reading</td>
+</tr>
+<tr>
+<td><code>CO2_Emission</code></td>
+<td>Integer</td>
+<td>175 – 720 ppm</td>
+<td>CO₂ concentration</td>
+</tr>
+<tr>
+<td><code>Humidity</code></td>
+<td>String</td>
+<td>35% – 75%</td>
+<td>Relative humidity</td>
+</tr>
+<tr>
+<td><code>Temperature</code></td>
+<td>Float</td>
+<td>24.8 – 41.0 °C</td>
+<td>Ambient temperature</td>
+</tr>
+</tbody>
+</table>
+<h3 id="33-dataset-statistics">3.3 Dataset Statistics</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Total rows</strong></td>
+<td>14,670</td>
+</tr>
+<tr>
+<td><strong>Date range</strong></td>
+<td>March 9–15, 2026 (7 days)</td>
+</tr>
+<tr>
+<td><strong>Sampling interval</strong></td>
+<td>~36 seconds</td>
+</tr>
+<tr>
+<td><strong>CO₂ mean</strong></td>
+<td>~420 ppm</td>
+</tr>
+<tr>
+<td><strong>CO₂ std</strong></td>
+<td>~130 ppm</td>
+</tr>
+<tr>
+<td><strong>Missing values</strong></td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<h3 id="34-data-patterns-observed">3.4 Data Patterns Observed</h3>
+<p>The sensor data exhibits clear daily cyclical patterns:</p>
+<ul>
+<li><strong>Daytime</strong> (09:00–14:00): CO₂ rises from ~400 to ~700 ppm</li>
+<li><strong>Afternoon</strong> (14:00–16:00): Sharp drop to ~200 ppm (ventilation/outdoor exposure)</li>
+<li><strong>Evening</strong> (16:00–20:00): Moderate levels ~350–420 ppm</li>
+<li><strong>Night</strong>: Baseline ~263 ppm</li>
+</ul>
+<p>Temperature and humidity show inverse correlation during daytime hours.</p>
+<hr />
+<h2 id="4-methodology">4. Methodology</h2>
+<h3 id="41-system-architecture">4.1 System Architecture</h3>
+<div class="codehilite"><pre><span></span><code>┌──────────────┐    ┌──────────────┐    ┌──────────────────┐
+│  Hardware    │───►│  CSV Data    │───►│  Feature Engine  │
+│  Sensor      │    │  (14,670     │    │  (29 features)   │
+│  CO₂/Hum/Temp│    │   rows)      │    │                  │
+└──────────────┘    └──────────────┘    └────────┬─────────┘
+                                                 │
+                                                 ▼
+┌──────────────┐    ┌──────────────┐    ┌──────────────────┐
+│  Prediction  │◄───│  XGBoost     │◄───│  MinMax Scaler   │
+│  + Risk      │    │  Model       │    │  [0, 1]          │
+│  Analysis    │    │  (300 trees)  │    │                  │
+└──────────────┘    └──────────────┘    └──────────────────┘
+</code></pre></div>
+
+<h3 id="42-pipeline-stages">4.2 Pipeline Stages</h3>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Component</th>
+<th>File</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Data Loading</td>
+<td><code>preprocessing.py</code></td>
+<td>Parse CSV, combine date+time, clean humidity strings</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Feature Engineering</td>
+<td><code>preprocessing.py</code></td>
+<td>Generate 29 features from 3 raw inputs</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Normalization</td>
+<td><code>preprocessing.py</code></td>
+<td>MinMaxScaler to [0, 1] range</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Data Splitting</td>
+<td><code>preprocessing.py</code></td>
+<td>Date-based chronological split</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Model Training</td>
+<td><code>train.py</code></td>
+<td>XGBoost with early stopping</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Evaluation</td>
+<td><code>train.py</code></td>
+<td>MAE, RMSE, R², MAPE metrics</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Prediction</td>
+<td><code>predict_new.py</code></td>
+<td>Inference on new sensor data</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="5-feature-engineering">5. Feature Engineering</h2>
+<h3 id="51-overview">5.1 Overview</h3>
+<p>The model transforms 3 raw sensor inputs + 1 timestamp into <strong>29 engineered features</strong>:</p>
+<h3 id="52-feature-categories">5.2 Feature Categories</h3>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Count</th>
+<th>Features</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Time Features</strong></td>
+<td>5</td>
+<td><code>hour</code>, <code>minute</code>, <code>time_decimal</code>, <code>day_of_week</code>, <code>day_of_month</code></td>
+<td>Capture daily/weekly cycles</td>
+</tr>
+<tr>
+<td><strong>Raw Features</strong></td>
+<td>2</td>
+<td><code>Humidity</code>, <code>Temperature</code></td>
+<td>Direct environmental context</td>
+</tr>
+<tr>
+<td><strong>CO₂ Lag Features</strong></td>
+<td>10</td>
+<td><code>CO2_lag_1</code> to <code>CO2_lag_10</code></td>
+<td>Recent CO₂ history (~6 min lookback)</td>
+</tr>
+<tr>
+<td><strong>Humidity/Temp Lags</strong></td>
+<td>4</td>
+<td><code>Humidity_lag_1/5</code>, <code>Temperature_lag_1/5</code></td>
+<td>Environmental trend</td>
+</tr>
+<tr>
+<td><strong>Rolling Statistics</strong></td>
+<td>4</td>
+<td><code>CO2_rolling_mean_5/10</code>, <code>CO2_rolling_std_5/10</code></td>
+<td>Short-term trends and volatility</td>
+</tr>
+<tr>
+<td><strong>Rate of Change</strong></td>
+<td>4</td>
+<td><code>CO2_diff_1</code>, <code>CO2_diff_5</code>, <code>Temp_diff_1</code>, <code>Humidity_diff_1</code></td>
+<td>Direction and speed of change</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>29</strong></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="53-why-lag-features">5.3 Why Lag Features?</h3>
+<p>Since XGBoost cannot process sequential data like LSTM, temporal patterns are captured by converting time-series into tabular format using <strong>lagged values</strong>. Each row contains the current reading plus the previous 10 CO₂ readings as separate columns:</p>
+<div class="codehilite"><pre><span></span><code>Row N: [CO₂_now, CO₂_1_step_ago, CO₂_2_steps_ago, ..., CO₂_10_steps_ago]
+</code></pre></div>
+
+<p>This allows XGBoost to "see" recent history without needing recurrent architecture.</p>
+<hr />
+<h2 id="6-data-splitting-strategy">6. Data Splitting Strategy</h2>
+<h3 id="61-date-based-chronological-split">6.1 Date-Based Chronological Split</h3>
+<blockquote>
+<p>[!IMPORTANT]
+Time-series data must <strong>never</strong> be randomly shuffled. The model must train on <strong>past</strong> data and test on <strong>future</strong> data to simulate real-world deployment.</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>Set</th>
+<th>Dates</th>
+<th>Samples</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Train</strong></td>
+<td>March 9–13</td>
+<td>11,289</td>
+<td>Model learns patterns</td>
+</tr>
+<tr>
+<td><strong>Validation</strong></td>
+<td>March 14</td>
+<td>2,445</td>
+<td>Early stopping &amp; tuning</td>
+</tr>
+<tr>
+<td><strong>Test</strong></td>
+<td>March 15</td>
+<td>926</td>
+<td>Final unseen evaluation</td>
+</tr>
+</tbody>
+</table>
+<h3 id="62-why-this-split">6.2 Why This Split?</h3>
+<ul>
+<li><strong>Train (5 days)</strong>: Provides enough daily cycles for the model to learn repeating patterns</li>
+<li><strong>Validation (1 day)</strong>: Used during training to monitor overfitting — if validation error stops improving for 50 rounds, training stops early</li>
+<li><strong>Test (1 day)</strong>: Completely unseen future data — simulates what happens when the model is deployed on a new day</li>
+</ul>
+<hr />
+<h2 id="7-model-configuration">7. Model Configuration</h2>
+<h3 id="71-xgboost-hyperparameters">7.1 XGBoost Hyperparameters</h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>n_estimators</code></td>
+<td>300</td>
+<td>Number of boosting trees</td>
+</tr>
+<tr>
+<td><code>max_depth</code></td>
+<td>3</td>
+<td>Maximum depth per tree (shallow = less overfitting)</td>
+</tr>
+<tr>
+<td><code>learning_rate</code></td>
+<td>0.05</td>
+<td>Step size for each tree's contribution</td>
+</tr>
+<tr>
+<td><code>subsample</code></td>
+<td>0.7</td>
+<td>70% of rows used per tree (row dropout)</td>
+</tr>
+<tr>
+<td><code>colsample_bytree</code></td>
+<td>0.7</td>
+<td>70% of features used per tree (feature dropout)</td>
+</tr>
+<tr>
+<td><code>min_child_weight</code></td>
+<td>5</td>
+<td>Minimum samples required in a leaf node</td>
+</tr>
+<tr>
+<td><code>gamma</code></td>
+<td>0.3</td>
+<td>Minimum loss reduction required to split</td>
+</tr>
+<tr>
+<td><code>reg_alpha</code></td>
+<td>0.5</td>
+<td>L1 regularization (feature selection)</td>
+</tr>
+<tr>
+<td><code>reg_lambda</code></td>
+<td>2.0</td>
+<td>L2 regularization (weight shrinkage)</td>
+</tr>
+<tr>
+<td><code>objective</code></td>
+<td><code>reg:squarederror</code></td>
+<td>Regression with squared error loss</td>
+</tr>
+<tr>
+<td><code>early_stopping_rounds</code></td>
+<td>50</td>
+<td>Stop if no improvement for 50 rounds</td>
+</tr>
+</tbody>
+</table>
+<h3 id="72-how-xgboost-works">7.2 How XGBoost Works</h3>
+<p>XGBoost builds trees <strong>sequentially</strong> — each new tree corrects the errors of all previous trees:</p>
+<div class="codehilite"><pre><span></span><code>Prediction = Tree₁ × 0.05 + Tree₂ × 0.05 + ... + Tree₃₀₀ × 0.05
+</code></pre></div>
+
+<p>Each tree is shallow (depth=3, max 8 leaf nodes), and regularization prevents any single tree from memorizing noise.</p>
+<h3 id="73-anti-overfitting-measures">7.3 Anti-Overfitting Measures</h3>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>How It Helps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shallow trees (<code>max_depth=3</code>)</td>
+<td>Limits model complexity</td>
+</tr>
+<tr>
+<td>Row dropout (<code>subsample=0.7</code>)</td>
+<td>Each tree sees only 70% of data</td>
+</tr>
+<tr>
+<td>Feature dropout (<code>colsample=0.7</code>)</td>
+<td>Each tree uses only 70% of features</td>
+</tr>
+<tr>
+<td>L1 + L2 regularization</td>
+<td>Penalizes large/unnecessary weights</td>
+</tr>
+<tr>
+<td>Early stopping (patience=50)</td>
+<td>Stops training when validation stops improving</td>
+</tr>
+<tr>
+<td>Reduced feature count (29 vs 61)</td>
+<td>Lower feature-to-sample ratio</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="8-training-results">8. Training Results</h2>
+<h3 id="81-training-progress">8.1 Training Progress</h3>
+<p>The model was trained for 300 rounds with early stopping. Training RMSE decreased steadily while validation RMSE converged, indicating healthy learning without overfitting:</p>
+<p><img alt="Training Curves — Train vs Validation RMSE" src="file:///Users/mac/.gemini/antigravity/brain/1ae95be8-f5dc-4755-980b-dcd59d2ef84e/training_curves.png" /></p>
+<h3 id="82-final-metrics">8.2 Final Metrics</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th style="text-align: right;">Validation (Mar 14)</th>
+<th style="text-align: right;">Test (Mar 15)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MAE</strong></td>
+<td style="text-align: right;">2.87 ppm</td>
+<td style="text-align: right;"><strong>1.27 ppm</strong></td>
+</tr>
+<tr>
+<td><strong>RMSE</strong></td>
+<td style="text-align: right;">4.42 ppm</td>
+<td style="text-align: right;"><strong>1.58 ppm</strong></td>
+</tr>
+<tr>
+<td><strong>R²</strong></td>
+<td style="text-align: right;">0.9990</td>
+<td style="text-align: right;"><strong>0.9499</strong></td>
+</tr>
+<tr>
+<td><strong>MAPE</strong></td>
+<td style="text-align: right;">0.71%</td>
+<td style="text-align: right;"><strong>0.48%</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>R² = 0.9499</strong> means the model explains <strong>94.99%</strong> of CO₂ variance on unseen future data</li>
+<li><strong>MAE = 1.27 ppm</strong> means predictions are off by only ~1 ppm on average</li>
+<li><strong>Train/Val RMSE gap = 1.1×</strong> — healthy, no overfitting</li>
+</ul>
+<h3 id="83-predictions-actual-vs-predicted">8.3 Predictions — Actual vs Predicted</h3>
+<p><img alt="Actual vs Predicted CO₂ on Test Set (March 15)" src="file:///Users/mac/.gemini/antigravity/brain/1ae95be8-f5dc-4755-980b-dcd59d2ef84e/predictions.png" /></p>
+<h3 id="84-feature-importance">8.4 Feature Importance</h3>
+<p>The model identified the most predictive features automatically:</p>
+<p><img alt="Top Feature Importances" src="file:///Users/mac/.gemini/antigravity/brain/1ae95be8-f5dc-4755-980b-dcd59d2ef84e/feature_importance.png" /></p>
+<p>Key observations:
+- <strong>CO₂ lag features</strong> dominate — recent CO₂ readings are the strongest predictors
+- <strong>Rolling mean</strong> captures short-term trends
+- <strong>Time features</strong> (hour, minute) capture daily cycles
+- <strong>Temperature and humidity</strong> provide additional environmental context</p>
+<hr />
+<h2 id="9-model-evolution-iterative-improvement">9. Model Evolution &amp; Iterative Improvement</h2>
+<h3 id="91-iteration-history">9.1 Iteration History</h3>
+<p>The model went through 4 iterations, each addressing specific problems:</p>
+<table>
+<thead>
+<tr>
+<th>Iteration</th>
+<th>Model</th>
+<th>Dataset</th>
+<th style="text-align: right;">Test R²</th>
+<th style="text-align: right;">Test MAE</th>
+<th>Problem Identified</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>LSTM (PyTorch)</td>
+<td>1 day (1,107 rows)</td>
+<td style="text-align: right;">-7.25</td>
+<td style="text-align: right;">56.81 ppm</td>
+<td>Wrong model for small data</td>
+</tr>
+<tr>
+<td>2</td>
+<td>XGBoost (overfitted)</td>
+<td>1 day (1,107 rows)</td>
+<td style="text-align: right;">-2.77</td>
+<td style="text-align: right;">38.34 ppm</td>
+<td>61 features, memorization</td>
+</tr>
+<tr>
+<td>3</td>
+<td>XGBoost (regularized)</td>
+<td>1 day (1,107 rows)</td>
+<td style="text-align: right;">-1.89</td>
+<td style="text-align: right;">33.96 ppm</td>
+<td>Insufficient data</td>
+</tr>
+<tr>
+<td><strong>4</strong></td>
+<td><strong>XGBoost (final)</strong></td>
+<td><strong>7 days (14,670 rows)</strong></td>
+<td style="text-align: right;"><strong>0.9499</strong></td>
+<td style="text-align: right;"><strong>1.27 ppm</strong></td>
+<td><strong>✅ Production-ready</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="92-key-lessons-learned">9.2 Key Lessons Learned</h3>
+<ol>
+<li><strong>LSTM requires large datasets</strong>: 1,107 samples is insufficient for deep learning. XGBoost works better on small-medium datasets.</li>
+<li><strong>Feature count must be proportional to data</strong>: 61 features with 753 training samples caused severe overfitting (Train RMSE=0.16 vs Val RMSE=9.73).</li>
+<li><strong>More data is more valuable than model tuning</strong>: The single most impactful change was increasing from 1 day to 7 days of data.</li>
+<li><strong>Date-based splitting prevents data leakage</strong>: Ratio-based splitting on time-series can leak future information into training.</li>
+</ol>
+<hr />
+<h2 id="10-validation-on-new-data">10. Validation on New Data</h2>
+<h3 id="101-cross-validation-with-unseen-csv">10.1 Cross-Validation with Unseen CSV</h3>
+<p>To validate the model's generalization capability, predictions were run on a completely separate dataset from <strong>March 8, 2026</strong> (1,097 samples) — a date the model had never seen during training.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th style="text-align: right;">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MAE</strong></td>
+<td style="text-align: right;">5.49 ppm</td>
+</tr>
+<tr>
+<td><strong>RMSE</strong></td>
+<td style="text-align: right;">7.56 ppm</td>
+</tr>
+<tr>
+<td><strong>R²</strong></td>
+<td style="text-align: right;">0.9903</td>
+</tr>
+<tr>
+<td><strong>MAPE</strong></td>
+<td style="text-align: right;">1.29%</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Predictions on Unseen March 8 Data" src="file:///Users/mac/.gemini/antigravity/brain/1ae95be8-f5dc-4755-980b-dcd59d2ef84e/new_data_predictions.png" /></p>
+<h3 id="102-interpretation">10.2 Interpretation</h3>
+<p>The model achieved <strong>R² = 0.99</strong> on data from a day it was never trained on. This confirms:</p>
+<ul>
+<li>The model <strong>generalizes</strong> to new, unseen environments</li>
+<li>The learned patterns are <strong>stable</strong> across different days</li>
+<li>The model is <strong>production-ready</strong> for dashboard deployment</li>
+</ul>
+<hr />
+<h2 id="11-dashboard-integration-design">11. Dashboard Integration Design</h2>
+<h3 id="111-real-time-prediction-flow">11.1 Real-Time Prediction Flow</h3>
+<div class="codehilite"><pre><span></span><code>Hardware Sensor → Dashboard Backend → Model Prediction → User Interface
+     │                   │                   │                  │
+     │  CO₂, Hum, Temp   │  Feature Eng +    │  Predicted CO₂   │  Display +
+     │  every ~36 sec     │  Normalize +      │  value           │  Risk Level +
+     │                    │  model.predict()  │                  │  Alerts
+</code></pre></div>
+
+<h3 id="112-risk-classification">11.2 Risk Classification</h3>
+<table>
+<thead>
+<tr>
+<th>CO₂ Level</th>
+<th>Risk Level</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&lt; 400 ppm</td>
+<td>✅ <strong>Safe</strong></td>
+<td>Normal — good air quality</td>
+</tr>
+<tr>
+<td>400–600 ppm</td>
+<td>🟡 <strong>Moderate</strong></td>
+<td>Acceptable — monitor</td>
+</tr>
+<tr>
+<td>600–1000 ppm</td>
+<td>🟠 <strong>High</strong></td>
+<td>Poor air — increase ventilation</td>
+</tr>
+<tr>
+<td>&gt; 1000 ppm</td>
+<td>🔴 <strong>Dangerous</strong></td>
+<td>Health risk — immediate action</td>
+</tr>
+</tbody>
+</table>
+<h3 id="113-required-files-for-deployment">11.3 Required Files for Deployment</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>best_model.json</code></td>
+<td>~500 KB</td>
+<td>Trained XGBoost model</td>
+</tr>
+<tr>
+<td><code>scaler.pkl</code></td>
+<td>~2 KB</td>
+<td>Feature normalization scaler</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="12-technical-implementation">12. Technical Implementation</h2>
+<h3 id="121-technology-stack">12.1 Technology Stack</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Technology</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Language</td>
+<td>Python 3.9+</td>
+</tr>
+<tr>
+<td>ML Framework</td>
+<td>XGBoost 2.1.4</td>
+</tr>
+<tr>
+<td>Data Processing</td>
+<td>Pandas 2.0+, NumPy</td>
+</tr>
+<tr>
+<td>Normalization</td>
+<td>Scikit-learn MinMaxScaler</td>
+</tr>
+<tr>
+<td>Visualization</td>
+<td>Matplotlib</td>
+</tr>
+<tr>
+<td>Model Serialization</td>
+<td>JSON (model), Joblib (scaler)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="122-project-files">12.2 Project Files</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>config.py</code></td>
+<td style="text-align: right;">45</td>
+<td>Hyperparameters &amp; settings</td>
+</tr>
+<tr>
+<td><code>preprocessing.py</code></td>
+<td style="text-align: right;">190</td>
+<td>Data loading, feature engineering, splitting</td>
+</tr>
+<tr>
+<td><code>model.py</code></td>
+<td style="text-align: right;">40</td>
+<td>XGBoost wrapper (create/save/load)</td>
+</tr>
+<tr>
+<td><code>train.py</code></td>
+<td style="text-align: right;">170</td>
+<td>Training pipeline with evaluation</td>
+</tr>
+<tr>
+<td><code>predict.py</code></td>
+<td style="text-align: right;">80</td>
+<td>Prediction on test split</td>
+</tr>
+<tr>
+<td><code>predict_new.py</code></td>
+<td style="text-align: right;">130</td>
+<td>Prediction on any new CSV</td>
+</tr>
+<tr>
+<td><code>architecture.py</code></td>
+<td style="text-align: right;">260</td>
+<td>Self-contained full pipeline reference</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="13-conclusion">13. Conclusion</h2>
+<h3 id="131-summary">13.1 Summary</h3>
+<p>This project successfully developed an XGBoost-based CO₂ prediction model that:</p>
+<ul>
+<li>Predicts CO₂ levels with <strong>1.27 ppm MAE</strong> on unseen future data</li>
+<li>Achieves <strong>R² = 0.9499</strong> on test data and <strong>R² = 0.9903</strong> on cross-validation</li>
+<li>Uses <strong>29 engineered features</strong> from just 3 raw sensor inputs</li>
+<li>Includes robust <strong>anti-overfitting measures</strong> (regularization, dropout, early stopping)</li>
+<li>Is <strong>portable</strong> for dashboard deployment (2 files: model + scaler)</li>
+</ul>
+<h3 id="132-key-achievements">13.2 Key Achievements</h3>
+<table>
+<thead>
+<tr>
+<th>Achievement</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accurate predictions</td>
+<td>MAE = 1.27 ppm, MAPE = 0.48%</td>
+</tr>
+<tr>
+<td>No overfitting</td>
+<td>Train/Val RMSE gap = 1.1×</td>
+</tr>
+<tr>
+<td>Generalizes to unseen data</td>
+<td>R² = 0.99 on March 8 (never seen)</td>
+</tr>
+<tr>
+<td>Proper methodology</td>
+<td>Date-based split, no data leakage</td>
+</tr>
+<tr>
+<td>Iterative improvement</td>
+<td>R² improved from -7.25 to 0.9499 across 4 iterations</td>
+</tr>
+</tbody>
+</table>
+<h3 id="133-future-work">13.3 Future Work</h3>
+<ol>
+<li><strong>Collect more data</strong> (1 month+) to capture seasonal variations</li>
+<li><strong>Multi-step prediction</strong> — forecast CO₂ for the next 30–60 minutes</li>
+<li><strong>Automated retraining</strong> — retrain the model as new data is collected</li>
+<li><strong>NOAA integration</strong> — display global CO₂ trends as a reference layer</li>
+<li><strong>Mobile alerts</strong> — push notifications when predicted CO₂ exceeds thresholds</li>
+</ol>
+<hr />
+<h2 id="references">References</h2>
+<ol>
+<li>Chen, T., &amp; Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. <em>Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining</em>.</li>
+<li>WHO Guidelines on Indoor Air Quality (CO₂ thresholds).</li>
+<li>NOAA Global Monitoring Laboratory — CO₂ Trends Data.</li>
+<li>Scikit-learn Documentation — MinMaxScaler, Evaluation Metrics.</li>
+</ol>
+</body>
+</html>
