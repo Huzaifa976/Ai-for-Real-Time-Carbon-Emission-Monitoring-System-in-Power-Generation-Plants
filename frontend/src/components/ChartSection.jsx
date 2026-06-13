@@ -30,10 +30,20 @@ const ChartSection = ({ data }) => {
               dy={10}
             />
             <YAxis 
+              yAxisId="left"
               axisLine={false} 
               tickLine={false} 
               tick={{ fill: '#9ca3af', fontSize: 12 }} 
               dx={-10}
+            />
+            <YAxis 
+              yAxisId="right"
+              orientation="right"
+              domain={[0, 100]}
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: '#9ca3af', fontSize: 12 }} 
+              dx={10}
             />
             <Tooltip 
               contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
@@ -43,10 +53,33 @@ const ChartSection = ({ data }) => {
               wrapperStyle={{ paddingTop: '20px' }}
             />
             <Line
+              yAxisId="left"
               type="monotone"
               dataKey="co2"
               name="CO₂ (ppm)"
               stroke="#ef4444"
+              strokeWidth={2}
+              dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
+              activeDot={{ r: 6 }}
+              animationDuration={1500}
+            />
+            <Line
+              yAxisId="right"
+              type="monotone"
+              dataKey="temperature"
+              name="Temperature (°C)"
+              stroke="#3b82f6"
+              strokeWidth={2}
+              dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
+              activeDot={{ r: 6 }}
+              animationDuration={1500}
+            />
+            <Line
+              yAxisId="right"
+              type="monotone"
+              dataKey="humidity"
+              name="Humidity (%)"
+              stroke="#22c55e"
               strokeWidth={2}
               dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
               activeDot={{ r: 6 }}
