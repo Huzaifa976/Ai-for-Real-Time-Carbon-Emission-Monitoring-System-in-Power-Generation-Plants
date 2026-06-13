@@ -70,7 +70,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
         {/* Status Cards */}
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow relative overflow-hidden group">
           <div className="absolute -right-6 -top-6 w-24 h-24 bg-blue-50 rounded-full transition-transform group-hover:scale-150" />
@@ -120,6 +120,22 @@ const Dashboard = () => {
             <div className="flex items-baseline gap-1 mt-1">
               <span className="text-3xl font-bold text-gray-800">{systemData ? systemData.latest.temperature.toFixed(1) : '--'}</span>
               <span className="text-gray-400 text-sm">°C</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow relative overflow-hidden group">
+          <div className="absolute -right-6 -top-6 w-24 h-24 bg-green-50 rounded-full transition-transform group-hover:scale-150" />
+          <div className="relative">
+            <div className="flex justify-between items-start mb-4">
+              <div className="p-3 bg-green-100 text-green-600 rounded-xl">
+                <Droplets className="w-6 h-6" />
+              </div>
+            </div>
+            <h3 className="text-gray-500 text-sm font-medium">Humidity</h3>
+            <div className="flex items-baseline gap-1 mt-1">
+              <span className="text-3xl font-bold text-gray-800">{systemData ? systemData.latest.humidity.toFixed(1) : '--'}</span>
+              <span className="text-gray-400 text-sm">%</span>
             </div>
           </div>
         </div>

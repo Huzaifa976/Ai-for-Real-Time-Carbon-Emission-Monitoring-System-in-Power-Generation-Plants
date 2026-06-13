@@ -305,13 +305,13 @@ async def get_suggestions():
             trend = "Stable"
             trend_desc = "AI model predicts stable CO₂ levels with less than 5% fluctuation."
 
-    # Determine risk level based on current CO2 (aligned with project's 400 PPM danger threshold)
+    # Determine risk level based on current CO2 (aligned with project's 500 PPM danger threshold)
     risk_level = "Low"
     risk_desc = "Air quality is within normal parameters."
-    if co2 >= 450:
+    if co2 >= 500:
         risk_level = "High"
         risk_desc = f"CO₂ levels are critical ({co2:.1f} ppm). Urgent ventilation or emission reduction is required."
-    elif co2 >= 400:
+    elif co2 >= 450:
         risk_level = "Medium"
         risk_desc = f"CO₂ levels are elevated ({co2:.1f} ppm). Consider increasing fresh airflow."
 
@@ -338,7 +338,7 @@ async def get_suggestions():
         })
 
     # 1. Ventilation & Airflow Suggestions
-    if co2 >= 450:
+    if co2 >= 500:
         suggestions_list.append({
             "category": "Wind",
             "icon": "Wind",
@@ -346,7 +346,7 @@ async def get_suggestions():
             "title": "Maximize Fresh Air Intake",
             "desc": f"Critical carbon levels detected ({co2:.1f} ppm). Open all windows and doors immediately. Switch HVAC to 100% outdoor bypass and exhaust fans to maximum."
         })
-    elif co2 >= 400:
+    elif co2 >= 450:
         suggestions_list.append({
             "category": "Wind",
             "icon": "Wind",
@@ -365,7 +365,7 @@ async def get_suggestions():
 
     # 2. Climate & Thermal Suggestions (Temp & Humidity interaction)
     if temperature > 28:
-        if co2 >= 400:
+        if co2 >= 450:
             suggestions_list.append({
                 "category": "Climate Control",
                 "icon": "Thermometer",
@@ -416,7 +416,7 @@ async def get_suggestions():
             "title": "Audit Emission Sources",
             "desc": "A rising trend indicates active emission buildup. Check for high-occupancy clusters, gas stoves, heaters, or heavy power-consuming machinery."
         })
-    elif trend == "Falling" and co2 >= 400:
+    elif trend == "Falling" and co2 >= 450:
         suggestions_list.append({
             "category": "AI Prediction Alert",
             "icon": "TrendingDown",
@@ -424,7 +424,7 @@ async def get_suggestions():
             "title": "Monitoring Decline",
             "desc": "AI predicts emissions are heading down. No new actions needed; let the current ventilation cycle complete."
         })
-    elif predicted_co2 is not None and predicted_co2 >= 450:
+    elif predicted_co2 is not None and predicted_co2 >= 500:
         suggestions_list.append({
             "category": "AI Prediction Alert",
             "icon": "TrendingUp",

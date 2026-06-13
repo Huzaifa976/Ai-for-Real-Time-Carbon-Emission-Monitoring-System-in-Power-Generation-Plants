@@ -48,7 +48,7 @@ const AlertsPage = () => {
             <ShieldAlert className="w-8 h-8 text-red-500" />
             System Alerts
           </h2>
-          <p className="text-gray-500 mt-1">Danger logs where CO₂ or Prediction exceeded 400 PPM</p>
+          <p className="text-gray-500 mt-1">Danger logs where CO₂ or Prediction exceeded 500 PPM</p>
         </div>
         <button 
           onClick={fetchAlerts}
@@ -74,7 +74,7 @@ const AlertsPage = () => {
         <div>
           <h3 className="text-red-800 font-bold text-lg">Danger Threshold Protocol</h3>
           <p className="text-red-600/80 mt-1 text-sm">
-            This panel strictly logs instances where the hardware sensor or the AI model recorded carbon emission levels exceeding the safe threshold of <strong>400 PPM</strong>. These logs indicate critical pollution spikes that require immediate attention.
+            This panel strictly logs instances where the hardware sensor or the AI model recorded carbon emission levels exceeding the safe threshold of <strong>500 PPM</strong>. These logs indicate critical pollution spikes that require immediate attention.
           </p>
         </div>
       </div>
@@ -115,8 +115,8 @@ const AlertsPage = () => {
                 </tr>
               ) : (
                 alerts.map((row, idx) => {
-                  const isActualDanger = row.co2 >= 400;
-                  const isPredictionDanger = row.predicted_co2 >= 400;
+                  const isActualDanger = row.co2 >= 500;
+                  const isPredictionDanger = row.predicted_co2 >= 500;
                   
                   return (
                     <tr key={idx} className="hover:bg-red-50/20 transition-colors text-sm">

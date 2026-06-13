@@ -12,7 +12,7 @@ MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
 
 # Connect to MongoDB
 try:
-    client = MongoClient(MONGO_URI)
+    client = MongoClient(MONGO_URI, tlsAllowInvalidCertificates=True)
     # Database ka naam 'fyp_carbon_db'
     db = client["fyp_carbon_db"]
     # Table (Collection) ka naam 'sensor_logs'
@@ -56,8 +56,8 @@ def get_alerts(limit=50):
     try:
         query = {
             "$or": [
-                {"co2": {"$gte": 400}},
-                {"predicted_co2": {"$gte": 400}}
+                {"co2": {"$gte": 500}},
+                {"predicted_co2": {"$gte": 500}}
             ]
         }
         cursor = collection.find(query, {"_id": 0}).sort("timestamp", -1).limit(limit)
