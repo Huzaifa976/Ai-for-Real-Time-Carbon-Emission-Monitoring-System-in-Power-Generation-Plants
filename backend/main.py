@@ -9,17 +9,17 @@ import numpy as np
 import pandas as pd
 import os
 
-# Database functions import kar rahe hain
-from database import insert_sensor_log, get_historical_logs, get_alerts
+# Import database functions
+from database import insert_sensor_log, get_historical_logs, get_alerts, get_total_log_count
 
 # VAE and GAN functions
 from vae_anomaly import compute_anomaly_score, load_vae_model
 from gan_generator import generate_synthetic_data, load_gan
 
-# Application initialize kar rahe hain
+# Initialize the application
 app = FastAPI(title="AI Carbon Emission API")
 
-# CORS setup taa-kay React frontend aur ESP32 baghair kisi maslay ke connect ho sakein
+# CORS setup so the React frontend and ESP32 can connect without issues
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -28,7 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Paths set kar rahe hain
+# Set model and scaler paths
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "../ml_model/models/best_model.json")
 SCALER_PATH = os.path.join(BASE_DIR, "../ml_model/src/scaler.pkl")
@@ -36,7 +36,7 @@ SCALER_PATH = os.path.join(BASE_DIR, "../ml_model/src/scaler.pkl")
 model = None
 scaler = None
 
-# Hardware Data History (Buffer) - Pichli 20 readings store karega ta-kay lag aur moving average nikal sakay
+# Hardware data history buffer — stores the last 20 readings for lag and moving-average features
 DATA_BUFFER = deque(maxlen=20)
 LATEST_PREDICTION = None
 
@@ -46,27 +46,27 @@ def load_ml_assets():
     try:
         model = xgb.XGBRegressor()
         model.load_model(MODEL_PATH)
-        print("✅ Model successfully load ho gaya hai.")
+        print("Model loaded successfully.")
         
         scaler = joblib.load(SCALER_PATH)
-        print("✅ Scaler successfully load ho gaya hai.")
+        print("Scaler loaded successfully.")
         
         # Load PyTorch models at startup to avoid runtime thread issues
         load_vae_model()
         load_gan()
-        print("✅ PyTorch models (VAE & GAN) successfully initialized.")
+        print("PyTorch models (VAE & GAN) initialized successfully.")
     except Exception as e:
-        print(f"❌ Error loading assets: {e}")
+        print(f"Error loading assets: {e}")
 
-# ESP32 se aane wala raw data structure
+# Raw sensor payload structure from the ESP32
 class SensorData(BaseModel):
     co2: float
     temperature: float
     humidity: float
 
-# Helper function jo raw data aur history ko mila kar AI ke liye 29 features banata hai
+# Build 29 model features from raw readings and buffered history
 def engineer_features(buffer):
-    # buffer mein dictionary objects hain: {"co2": 400, "temp": 22.5, "hum": 45.0, "time": datetime}
+    # Each buffer entry is a dict: {"co2": 400, "temp": 22.5, "hum": 45.0, "time": datetime}
     df = pd.DataFrame(list(buffer))
     
     current_idx = len(df) - 1
@@ -156,7 +156,7 @@ def predict_live_emission():
         raise HTTPException(status_code=500, detail=f"Live Prediction error: {str(e)}")
 
 
-# [NEW] Endpoint ESP32 ke data ke liye
+# [NEW] Endpoint for incoming ESP32 sensor data
 @app.post("/sensor-data")
 def receive_sensor_data(data: SensorData):
     global LATEST_PREDICTION
@@ -181,58 +181,89 @@ def receive_sensor_data(data: SensorData):
         except Exception as e:
             print(f"Prediction Error: {e}")
             
-    # Hamesha MongoDB mein save karein
+    # Always persist readings to MongoDB
     insert_sensor_log(data.co2, data.temperature, data.humidity, LATEST_PREDICTION)
             
     return {"status": "success", "message": "Data received & saved to DB"}
 
 
-# [NEW] Endpoint Frontend Dashboard ke liye
+def _parse_log_timestamp(timestamp):
+    if isinstance(timestamp, datetime):
+        return timestamp
+    if isinstance(timestamp, str):
+        try:
+            return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+# [NEW] Endpoint for the frontend dashboard
 @app.get("/live-data")
 def get_live_data():
     data_list = []
     is_active = False
-    
-    # Check if hardware is actively sending data (within last 15 seconds)
+    latest_prediction = LATEST_PREDICTION
+
     if len(DATA_BUFFER) > 0:
         last_reading_time = DATA_BUFFER[-1]["time"]
         time_diff = (datetime.now() - last_reading_time).total_seconds()
         if time_diff <= 15:
             is_active = True
 
-    for item in DATA_BUFFER:
-        data_list.append({
-            "co2": item["co2"],
-            "temperature": item["temp"],
-            "humidity": item["hum"],
-            "time": item["time_str"]
-        })
-        
+        for item in DATA_BUFFER:
+            data_list.append({
+                "co2": item["co2"],
+                "temperature": item["temp"],
+                "humidity": item["hum"],
+                "time": item["time_str"]
+            })
+    else:
+        # Fall back to MongoDB when ESP32 is not streaming (e.g. after server restart)
+        logs = get_historical_logs(20)
+        if logs:
+            latest_log = logs[0]
+            latest_prediction = latest_log.get("predicted_co2")
+
+            log_time = _parse_log_timestamp(latest_log.get("timestamp"))
+            if log_time and (datetime.now() - log_time).total_seconds() <= 30:
+                is_active = True
+
+            for item in reversed(logs):
+                ts = _parse_log_timestamp(item.get("timestamp"))
+                data_list.append({
+                    "co2": item["co2"],
+                    "temperature": item["temperature"],
+                    "humidity": item["humidity"],
+                    "time": ts.strftime("%H:%M:%S") if ts else ""
+                })
+
     return {
         "status": "success",
         "history": data_list,
-        "latest_prediction": LATEST_PREDICTION,
+        "latest_prediction": latest_prediction,
         "is_active": is_active
     }
 
-# [NEW] Endpoint Frontend Reports Page ke liye
+# [NEW] Endpoint for the frontend reports page
 @app.get("/history")
 def get_history(limit: int = 100):
     """
-    Yeh endpoint database se purana data nikal kar lata hai Reports dikhane ke liye.
+    Fetch historical sensor logs from the database for the reports page.
     """
     logs = get_historical_logs(limit)
     return {
         "status": "success",
         "count": len(logs),
+        "total": get_total_log_count(),
         "data": logs
     }
 
-# [NEW] Endpoint Frontend Alerts Page ke liye
+# [NEW] Endpoint for the frontend alerts page
 @app.get("/alerts")
 def fetch_alerts(limit: int = 50):
     """
-    Yeh endpoint database se sirf woh logs lata hai jahan CO2 ya Prediction 400 se uper (Danger) thi.
+    Fetch logs where CO2 or the predicted CO2 exceeded 400 PPM (danger threshold).
     """
     alerts = get_alerts(limit)
     return {
@@ -242,7 +273,7 @@ def fetch_alerts(limit: int = 50):
     }
 
 
-# [NEW] Endpoint Frontend Suggestions Page ke liye
+# [NEW] Endpoint for the frontend suggestions page
 @app.get("/suggestions")
 async def get_suggestions():
     # Fetch the latest log directly from the live MongoDB database

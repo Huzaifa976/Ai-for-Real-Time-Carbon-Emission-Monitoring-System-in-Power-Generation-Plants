@@ -3,19 +3,19 @@ import os
 from datetime import datetime
 from dotenv import load_dotenv
 
-# .env file load karein
+# Load the .env file
 load_dotenv()
 
 # MongoDB Connection String
-# Agar .env mein MONGO_URI diya gaya ho toh usay use karega, warna by default Localhost use karega
+# Uses MONGO_URI from .env if set; otherwise defaults to localhost
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
 
 # Connect to MongoDB
 try:
     client = MongoClient(MONGO_URI)
-    # Database ka naam 'fyp_carbon_db'
+    # Database name: 'fyp_carbon_db'
     db = client["fyp_carbon_db"]
-    # Table (Collection) ka naam 'sensor_logs'
+    # Collection name: 'sensor_logs'
     collection = db["sensor_logs"]
     print(f"MongoDB se successfully connect ho gaya! URI: {MONGO_URI}")
 except Exception as e:
@@ -23,7 +23,7 @@ except Exception as e:
 
 def insert_sensor_log(co2, temperature, humidity, prediction):
     """
-    ESP32 se aane wala data aur AI ki prediction ko database mein save karta hai.
+    Save incoming ESP32 sensor data and the AI prediction to the database.
     """
     try:
         log_data = {
@@ -39,19 +39,29 @@ def insert_sensor_log(co2, temperature, humidity, prediction):
 
 def get_historical_logs(limit=100):
     """
-    Pichla save shuda data utha kar lata hai.
+    Fetch previously saved sensor logs from the database.
     """
     try:
-        # Aakhri (latest) records pehle layega
+        # Return the latest records first
         cursor = collection.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit)
         return list(cursor)
     except Exception as e:
         print(f"Database Fetch Error: {e}")
         return []
 
+def get_total_log_count():
+    """
+    Return total number of sensor logs stored in the database.
+    """
+    try:
+        return collection.count_documents({})
+    except Exception as e:
+        print(f"Database Count Error: {e}")
+        return 0
+
 def get_alerts(limit=50):
     """
-    Wo records lata hai jahan CO2 ya AI Prediction 400 PPM cross kar jaye (Danger Status).
+    Fetch records where CO2 or the AI prediction exceeds 400 PPM (danger status).
     """
     try:
         query = {
