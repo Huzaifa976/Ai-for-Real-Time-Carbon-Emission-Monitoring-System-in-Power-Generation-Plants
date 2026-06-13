@@ -1,4 +1,5 @@
-# AI for Real-Time Carbon Emission Monitoring System in Power Generation Plants
+# AI-Driven Carbon Footprint Management for Power Plants Using Generative Models
+
 
 A premium, production-ready AI-driven IoT monitoring system designed to track, forecast, and optimize carbon footprints in industrial power generation environments. The platform integrates physical hardware telemetry (ESP32 IoT Node) with deep learning architectures (XGBoost forecasting, PyTorch VAE anomaly detection, and PyTorch GAN synthetic data generation) and visualizes them on a state-of-the-art React dashboard.
 
