@@ -45,7 +45,7 @@ const Dashboard = () => {
         const dbRes = await fetch(`${backendUrl}/history?limit=1`);
         if (dbRes.ok) {
           const dbResult = await dbRes.json();
-          setDbStats(dbResult.count || 0); // Using the count of returned items for now
+          setDbStats(dbResult.total ?? dbResult.count ?? 0);
         }
       } catch (err) {
         setIsLive(false);
